@@ -25,14 +25,17 @@ USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) yle-dl-plex/1.0"
 
 # Yle CDN URL patterns:
 #   images.cdn.yle.fi  — supports on-the-fly resize via `w_<n>` in the path
-#   img.img-cdn.yle.fi — preload hero images; multiple sizes already advertised
-#                        in srcset, so we only pick the widest there
+#   img.img-cdn.yle.fi — JSON-LD images (`crop_limit,w_<n>,h_<n>`), which we
+#                        resize, and preload hero images (`crop_fill`), where
+#                        srcset advertises several sizes and we pick the widest
 _IMAGES_CDN_HOST = "images.cdn.yle.fi"
+_IMG_CDN_HOST = "img.img-cdn.yle.fi"
 # Match a single hero image URL anywhere inside an attribute value. Stop at
 # whitespace or quote chars — these never appear inside a CDN URL. We do NOT
 # stop at "," because Yle's URLs legitimately contain commas (`w_640,ar_16:9`).
 _HERO_URL_PATTERN = re.compile(r"https://img\.img-cdn\.yle\.fi/[^\s\"'<>]*?ar_16:9[^\s\"'<>]*")
 _WIDTH_TOKEN = re.compile(r"w_(\d+)")
+_LIMIT_WIDTH_TOKEN = re.compile(r"(?<=crop_limit,)w_\d+")
 # Logo: a `<link rel=preload as=image>` whose URL uses the `crop_limit,w_<n>`
 # transformation chain. JSON-LD poster URLs share the `crop_limit` family but
 # carry an extra `h_<n>` token; we'd reject those with the `/<id>` anchor at
@@ -184,13 +187,16 @@ def _extract_logo(soup: BeautifulSoup) -> str:
 
 
 def resize_yle_image(url: str, width: int) -> str:
-    """Rewrite an `images.cdn.yle.fi` URL to request a different width.
+    """Rewrite a Yle CDN URL to request a different width.
 
-    Other hosts (notably `img.img-cdn.yle.fi`) are returned unchanged —
+    On `img.img-cdn.yle.fi` only `crop_limit` URLs (JSON-LD images) are
+    resized. Hero images (`crop_fill`) are returned unchanged, because
     `_extract_hero_background` already picked the largest size available.
     """
     if _IMAGES_CDN_HOST in url:
         return _WIDTH_TOKEN.sub(f"w_{width}", url)
+    if _IMG_CDN_HOST in url:
+        return _LIMIT_WIDTH_TOKEN.sub(f"w_{width}", url)
     return url
 
 
