@@ -383,7 +383,11 @@ def main(argv: list[str] | None = None) -> int:
 
     # Stage 1: episode metadata
     log.info("Fetching episode metadata from yle-dl ...")
-    episodes = yledl.fetch_episode_metadata(args.url, destdir)
+    try:
+        episodes = yledl.fetch_episode_metadata(args.url, destdir)
+    except yledl.ProbeTimeout as exc:
+        log.error("%s", exc)
+        return 1
     if not episodes:
         log.error("No episodes found at %s", args.url)
         return 1
@@ -422,7 +426,7 @@ def main(argv: list[str] | None = None) -> int:
             log.info("Downloading episodes with yle-dl ...")
             try:
                 code = yledl.download_clips(args.url, destdir)
-            except yledl.DownloadFailed as exc:
+            except (yledl.DownloadFailed, yledl.ProbeTimeout) as exc:
                 log.error("%s", exc)
                 return 1
             if code == yledl.RD_INCOMPLETE:

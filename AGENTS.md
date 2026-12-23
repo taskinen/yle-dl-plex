@@ -140,6 +140,13 @@ default to `None`/`False` when you construct `IOContext` yourself:
 
 `yledl._build_wiring` sets both explicitly to match the CLI's behavior.
 
+**ffprobe timeouts.** Newer yle-dl versions limit each ffprobe call to 20
+seconds and let `subprocess.TimeoutExpired` escape. `_retry_probe_timeout`
+in `yledl.py` runs the whole yle-dl call again, up to `PROBE_ATTEMPTS`
+times, and then raises `ProbeTimeout`, which `cli.main()` turns into an
+error message and exit code 1. Repeating `download_clips()` is safe because
+`resume` makes yle-dl skip finished files.
+
 [yledl-metadata]: https://github.com/aajanki/yle-dl/blob/master/docs/metadata.md
 
 ## Series-page fallback chain

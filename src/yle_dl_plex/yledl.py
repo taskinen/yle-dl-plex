@@ -11,6 +11,10 @@ internal-API surface yle-dl itself depends on.
 
 from __future__ import annotations
 
+import functools
+import logging
+import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -19,6 +23,11 @@ from yledl import RD_FAILED, RD_INCOMPLETE, RD_SUCCESS, IOContext, StreamFilters
 from yledl.geolocation import AreenaGeoLocation
 from yledl.http import HttpClient
 from yledl.titleformatter import TitleFormatter
+
+log = logging.getLogger("yle_dl_plex")
+
+# How many times to try a yle-dl call when an ffprobe call inside it times out.
+PROBE_ATTEMPTS = 3
 
 # Mirrors the Bash OUTPUT_TEMPLATE — yle-dl interpolates these tokens.
 OUTPUT_TEMPLATE = "${series}/${season}/${series} - ${episode_or_date} - ${title}"
@@ -78,6 +87,33 @@ def _build_wiring(destdir: Path) -> _Wiring:
     return _Wiring(downloader=downloader, io=io, filters=filters)
 
 
+class ProbeTimeout(RuntimeError):
+    """ffprobe or ffmpeg kept timing out while yle-dl was checking a stream."""
+
+
+def _retry_probe_timeout[**P, T](func: Callable[P, T]) -> Callable[P, T]:
+    """Retry `func` when a subprocess timeout escapes from yle-dl.
+
+    yle-dl limits each ffprobe call to 20 seconds and doesn't catch the
+    timeout, so one slow response would otherwise end the whole run.
+    """
+
+    @functools.wraps(func)
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
+        for attempt in range(1, PROBE_ATTEMPTS + 1):
+            try:
+                return func(*args, **kwargs)
+            except subprocess.TimeoutExpired:
+                # Don't log the exception: it contains the signed stream URL.
+                log.warning(
+                    "Checking a stream timed out (attempt %d of %d).", attempt, PROBE_ATTEMPTS
+                )
+        raise ProbeTimeout(f"Checking a stream timed out {PROBE_ATTEMPTS} times; try again later.")
+
+    return wrapper
+
+
+@_retry_probe_timeout
 def fetch_episode_metadata(url: str, destdir: Path) -> list[Episode]:
     """Return one Episode per stream detected at `url`.
 
@@ -92,6 +128,7 @@ class DownloadFailed(RuntimeError):
     """yle-dl returned RD_FAILED."""
 
 
+@_retry_probe_timeout
 def download_clips(url: str, destdir: Path) -> int:
     """Download every clip discovered at `url`. Returns the yle-dl exit code.
 
@@ -111,6 +148,7 @@ __all__ = [
     "RD_SUCCESS",
     "DownloadFailed",
     "Episode",
+    "ProbeTimeout",
     "download_clips",
     "fetch_episode_metadata",
 ]
