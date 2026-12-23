@@ -36,7 +36,8 @@ from the Plex website at the following pages:
 
 The directory + filename structure comes from the `yle-dl` output template
 `${series}/${season}/${series} - ${episode_or_date} - ${title}`, which lives
-in `yle_dl_plex.yledl.OUTPUT_TEMPLATE` and is passed to `TitleFormatter`.
+in `yle_dl_plex.yledl.OUTPUT_TEMPLATE` and is passed to `SeriesTitleFormatter`,
+our subclass of yle-dl's `TitleFormatter`.
 
 **Season-less shows.** When the series has no `Kausi N` season markers (a
 date-only show like https://areena.yle.fi/1-63711925), `TitleFormatter`
@@ -47,6 +48,16 @@ land directly in `<destdir>/<series>/` without a `<season>/` subdirectory.
 component below `destdir`, which works for both layouts — do **not**
 revert to `episode.parent.parent`, which overshoots to `destdir` itself
 in the season-less case.
+
+**Standalone programs.** A film or single documentary (like
+https://areena.yle.fi/1-78480914) belongs to no series, so yle-dl leaves
+`${series}` empty. The path would then be just a file name, and
+`_series_dir()` would create a directory where the video should go.
+`SeriesTitleFormatter` uses the program's own title as the series name, so
+it becomes a show with one episode:
+`<title>/<title> - <date> - <title>.mkv`. It overrides the private method
+`TitleFormatter._substitute()`; `tests/test_yledl_titles.py` fails if
+upstream changes that.
 
 **Specials inside a seasoned show.** Upstream yle-dl only extracts the
 season number when an `episode_number` is present

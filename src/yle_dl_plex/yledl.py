@@ -14,7 +14,7 @@ from __future__ import annotations
 import functools
 import logging
 import subprocess
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -60,6 +60,21 @@ class Episode:
         )
 
 
+class SeriesTitleFormatter(TitleFormatter):  # type: ignore[misc]
+    """Use the program's title as the series name when yle-dl leaves it empty.
+
+    That happens for standalone programs (films, single documentaries). It
+    can also happen for an episode that has the same title as its series and
+    no subheading. Without a series name the path would have no series
+    directory.
+    """
+
+    def _substitute(self, values: Mapping[str, str | None]) -> str:
+        if not values.get("series"):
+            values = {**values, "series": values.get("title")}
+        return str(super()._substitute(values))
+
+
 @dataclass(frozen=True, slots=True)
 class _Wiring:
     downloader: YleDlDownloader
@@ -80,7 +95,7 @@ def _build_wiring(destdir: Path) -> _Wiring:
         resume=True,
     )
     httpclient = HttpClient(io)
-    title_formatter = TitleFormatter(OUTPUT_TEMPLATE)
+    title_formatter = SeriesTitleFormatter(OUTPUT_TEMPLATE)
     geolocation = AreenaGeoLocation(httpclient)
     downloader = YleDlDownloader(geolocation, title_formatter, httpclient)
     filters = StreamFilters()

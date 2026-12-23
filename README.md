@@ -181,6 +181,9 @@ You can pass either a **series URL** or an **individual episode URL**.
 Both work; an episode URL still finds the parent series and downloads
 the matching season's video into the right `Season XX/` subfolder.
 
+A film or other program that doesn't belong to a series also works. It is
+saved as a show with one episode, in a folder named after the program.
+
 ## Configuring Plex to pick up the NFO
 
 This is the easy step to get wrong. The **default** Plex *TV Series*
