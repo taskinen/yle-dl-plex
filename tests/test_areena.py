@@ -265,14 +265,25 @@ class TestExtractLogo:
         html = """
         <html><head>
         <link rel="preload" as="image"
-              href="https://img.img-cdn.yle.fi/crop_limit,w_400/logo-id-123">
+              href="https://img.img-cdn.yle.fi/crop_limit,w_400/13-1-99-123">
         </head></html>
         """
-        result = _extract_logo(soup_of(html))
-        assert result == "https://img.img-cdn.yle.fi/logo-id-123"
+        result = _extract_logo(soup_of(html), "1-99")
+        assert result == "https://img.img-cdn.yle.fi/13-1-99-123"
+
+    def test_ignores_episode_thumbnail_and_rating_icons(self) -> None:
+        html = """
+        <html><head>
+        <link rel="preload" as="image"
+              imagesrcset="https://img.img-cdn.yle.fi/crop_limit,w_384/13-1-100-123 384w">
+        <link rel="preload" as="image"
+              imagesrcset="https://img.img-cdn.yle.fi/crop_limit,w_32/ageRestriction-12_fi 1x">
+        </head></html>
+        """
+        assert _extract_logo(soup_of(html), "1-99") == ""
 
     def test_returns_empty_when_absent(self) -> None:
-        assert _extract_logo(soup_of("<html></html>")) == ""
+        assert _extract_logo(soup_of("<html></html>"), "1-99") == ""
 
     def test_not_confused_by_jsonld_poster_urls(self) -> None:
         # JSON-LD `image` URLs share `crop_limit` family but are inside
@@ -282,11 +293,11 @@ class TestExtractLogo:
         <html><head>
         <script type="application/ld+json">
         {"@type": "TVSeries",
-         "image": ["https://img.img-cdn.yle.fi/crop_limit,w_640,h_360/poster-id"]}
+         "image": ["https://img.img-cdn.yle.fi/crop_limit,w_640,h_360/13-1-99-1"]}
         </script>
         </head></html>
         """
-        assert _extract_logo(soup_of(html)) == ""
+        assert _extract_logo(soup_of(html), "1-99") == ""
 
 
 # --------------------------------------------------------------------------- #
@@ -434,11 +445,31 @@ class TestBuildSeriesMetadata:
         html = """
         <html><head>
         <link rel="preload" as="image"
-              href="https://img.img-cdn.yle.fi/crop_limit,w_400/logo-abc">
+              href="https://img.img-cdn.yle.fi/crop_limit,w_400/13-1-99-123">
         </head></html>
         """
-        result = build_series_metadata(soup_of(html), "id", fallback_title="dir")
-        assert result.logo_url == "https://img.img-cdn.yle.fi/logo-abc"
+        result = build_series_metadata(soup_of(html), "1-99", fallback_title="dir")
+        assert result.logo_url == "https://img.img-cdn.yle.fi/13-1-99-123"
+
+    def test_episode_page_uses_series_id(self) -> None:
+        html = """
+        <html><head>
+        <link rel="preload" as="image"
+              href="https://img.img-cdn.yle.fi/crop_limit,w_384/13-1-100-123">
+        <script type="application/ld+json">
+        {"@graph": [{"@type": "TVEpisode", "@id": "https://areena.yle.fi/1-100",
+         "partOfSeries": {"@type": "TVSeries", "@id": "https://areena.yle.fi/1-99",
+                          "name": "Show"}}]}
+        </script>
+        </head></html>
+        """
+        result = build_series_metadata(soup_of(html), "1-100", fallback_title="dir")
+        assert result.series_id == "1-99"
+        assert result.logo_url == ""
+
+    def test_series_id_falls_back_to_url_id(self) -> None:
+        result = build_series_metadata(soup_of("<html></html>"), "1-99", fallback_title="dir")
+        assert result.series_id == "1-99"
 
     def test_logo_empty_when_absent(self) -> None:
         result = build_series_metadata(soup_of("<html></html>"), "id", fallback_title="dir")

@@ -155,18 +155,27 @@ Implemented in `areena.build_series_metadata()`:
 
 | field        | preference                                                |
 |--------------|-----------------------------------------------------------|
+| `series_id`  | JSON-LD `TVSeries` `@id` → ID in the URL                  |
 | `title`      | JSON-LD `name` → `og:title` → on-disk directory name      |
 | `plot`       | JSON-LD `description` → `og:description` → empty          |
 | `background` | Hero 4K `ar_16:9` → JSON-LD `image[0]` → `og:image`       |
 | `poster`     | JSON-LD `image[1]` → `background` → `og:image`            |
 | `image` (for `<thumb>`) | `poster` → `background` → `og:image`           |
-| `logo` (for `clearlogo.png`) | `<link rel=preload>` `crop_limit,w_<n>` URL → empty |
+| `logo` (for `clearlogo.png`) | `<link rel=preload>` `crop_limit,w_<n>` URL of an image that belongs to the series → empty |
 
 **Hero preference rationale.** Areena's `<link rel="preload" as="image">`
 elements advertise a 16:9 hero rendition that **omits the show
 title/logo overlay**. JSON-LD `image[0]` is the same scene *with* the
 overlay baked in. For Plex's `background.jpg` we much prefer the clean
 hero.
+
+**Episode pages and the series ID.** An episode page's own ID is the
+episode's, so the series ID comes from the `TVSeries` node. The logo search
+needs it too: image names contain the ID of the item they belong to
+(`13-<program id>-<timestamp>`), and episode pages preload the episode
+thumbnail and rating icons with the same `crop_limit,w_<n>` transformation
+as a logo. Episode pages don't carry the show's logo, so a run with an
+episode URL doesn't write `clearlogo.png`.
 
 **Episode-page blur quirk.** When the user passes an *episode* URL
 rather than a series URL, the page serves the hero as a decorative

@@ -164,13 +164,18 @@ def _extract_hero_background(soup: BeautifulSoup) -> str:
     return max(candidates, key=lambda pair: pair[0])[1]
 
 
-def _extract_logo(soup: BeautifulSoup) -> str:
+def _extract_logo(soup: BeautifulSoup, series_id: str) -> str:
     """Pick the show's transparent PNG logo from any <link rel=preload as=image>.
 
     Scoped to preload-link tags (same as `_extract_hero_background`) so we
     don't accidentally match the JSON-LD poster URLs that share the
     `crop_limit` family. Strips the `crop_limit,w_<n>/` transformation to
     return the original untransformed asset URL.
+
+    Image names contain the ID of the item they belong to
+    (`13-<program id>-<timestamp>`). Episode pages preload the episode's
+    thumbnail and content-rating icons with the same transformation, so only
+    images that belong to the series count.
     """
     for link in soup.find_all("link", attrs={"rel": "preload"}):
         if not isinstance(link, Tag) or link.get("as") != "image":
@@ -182,7 +187,8 @@ def _extract_logo(soup: BeautifulSoup) -> str:
                 haystack_parts.append(value)
         haystack = " ".join(haystack_parts)
         for url in _LOGO_URL_PATTERN.findall(haystack):
-            return _LOGO_TRANSFORM.sub("/", url)
+            if f"-{series_id}-" in url.rsplit("/", 1)[-1]:
+                return _LOGO_TRANSFORM.sub("/", url)
     return ""
 
 
@@ -207,23 +213,26 @@ def build_series_metadata(
 ) -> SeriesMetadata:
     """Resolve series-level fields with the fallback chain from the Bash version.
 
+    series_id:  JSON-LD @id -> the ID from the URL, which on an episode page
+                is the episode's ID
     title:      JSON-LD name -> og:title -> on-disk dir name
     plot:       JSON-LD description -> og:description -> "" (right-stripped)
     background: hero (4K) -> JSON-LD image[0] -> og:image
     poster:     JSON-LD image[1] -> background -> og:image
     image:      poster -> background -> og:image  (fallback for <thumb>)
     logo:      `<link rel=preload>` `crop_limit,w_<n>` URL, stripped to the
-                untransformed asset; "" if no logo preload link is present.
+                untransformed asset; "" if the series has no logo on the page.
     """
     jsonld: dict[str, Any] = {}
     og_title = og_desc = og_image = ""
     if soup is not None:
         jsonld = _extract_jsonld_tvseries(soup) or {}
+        series_id = extract_program_id(_jsonld_first(jsonld.get("@id"))) or series_id
         og_title = _extract_og_meta(soup, "og:title")
         og_desc = _extract_og_meta(soup, "og:description")
         og_image = _extract_og_meta(soup, "og:image")
         hero = _extract_hero_background(soup)
-        logo = _extract_logo(soup)
+        logo = _extract_logo(soup, series_id)
     else:
         hero = ""
         logo = ""
