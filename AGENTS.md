@@ -55,6 +55,15 @@ component below `destdir`, which works for both layouts — do **not**
 revert to `episode.parent.parent`, which overshoots to `destdir` itself
 in the season-less case.
 
+**Numbered episodes without a season.** A miniseries like
+https://areena.yle.fi/1-78641738 numbers its episodes but has no seasons.
+yle-dl would name them `E01` in the series directory. Plex's naming guide
+says a miniseries always uses season 1, so `SeriesTitleFormatter.format()`
+sets it, and the episodes become `Season 01/<series> - S01E01 - <title>`.
+Such a show then counts as seasoned, so its unnumbered episodes go to
+`Season 00`. yle-dl passes `season` and `episode` as keyword arguments;
+`tests/test_yledl_titles.py` checks that.
+
 **Standalone programs.** A film or single documentary (like
 https://areena.yle.fi/1-78480914) belongs to no series, so yle-dl leaves
 `${series}` empty. The path would then be just a file name, and

@@ -103,6 +103,9 @@ subfolder, the Plex/Kodi convention for specials:
     <series> - 2025-12-30 - SPESIAALI: Madrid.jpg
 ```
 
+A miniseries that numbers its episodes but has no seasons uses
+`Season 01/`, as Plex expects.
+
 Date-only shows that never use season markers at all (think of a daily
 news magazine) land every episode directly in `<series>/` with no season
 subfolder.
