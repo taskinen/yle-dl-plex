@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import dataclasses
 import logging
 import os
 import re
@@ -312,6 +313,21 @@ def _process_episode(
         log.warning("No thumbnail URL in metadata for %r (older yle-dl?).", base.name)
 
 
+def _fetch_series_metadata(
+    http: httpx.Client, program_id: str, fallback_title: str
+) -> tuple[BeautifulSoup | None, SeriesMetadata]:
+    """Return the page for `program_id` and the metadata of its series."""
+    soup = fetch_series_page(http, program_id)
+    series = build_series_metadata(soup, program_id, fallback_title)
+    if series.series_id != program_id:
+        # An episode page has everything except the show's logo.
+        log.info("Fetching the logo from the series page %s ...", series.series_id)
+        series_soup = fetch_series_page(http, series.series_id)
+        logo_url = build_series_metadata(series_soup, series.series_id, fallback_title).logo_url
+        series = dataclasses.replace(series, logo_url=logo_url)
+    return soup, series
+
+
 def _write_series_artwork(
     series_dir: Path,
     series: SeriesMetadata,
@@ -404,13 +420,12 @@ def main(argv: list[str] | None = None) -> int:
     series_dir.mkdir(parents=True, exist_ok=True)
     log.info("Series directory: %s", series_dir)
 
-    series_id = extract_program_id(args.url)
+    program_id = extract_program_id(args.url)
 
     with _make_http_client() as http:
         # Stage 2: series-level metadata
-        log.info("Fetching series page for %s ...", series_id)
-        soup = fetch_series_page(http, series_id)
-        series = build_series_metadata(soup, series_id, fallback_title=series_dir.name)
+        log.info("Fetching series page for %s ...", program_id)
+        soup, series = _fetch_series_metadata(http, program_id, series_dir.name)
         log.info("Series title: %s", series.title)
         if series.plot:
             preview = series.plot[:80] + ("..." if len(series.plot) > 80 else "")
