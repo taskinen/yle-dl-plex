@@ -104,7 +104,7 @@ signals holds:
 If all three are false the show is season-less by design and
 `_corrected_episode_path()` is a no-op — season-less shows must still
 place every episode directly in `<series>/`, not in `Season 00/`.
-`_relocate_orphan_episode()` runs right after Stage 3 (so
+`_relocate_orphan_episode()` runs at the start of Stage 3 (so
 `--skip-metadata` also benefits) and is idempotent on re-runs.
 
 ## Module responsibilities
@@ -179,9 +179,8 @@ compare it with `Ffprobe.show_programs_for_url()`.
 **ffprobe timeouts.** Newer yle-dl versions limit each ffprobe call to 20
 seconds and let `subprocess.TimeoutExpired` escape. `_retry_probe_timeout`
 in `yledl.py` runs the whole yle-dl call again, up to `PROBE_ATTEMPTS`
-times, and then raises `ProbeTimeout`, which `cli.main()` turns into an
-error message and exit code 1. Repeating `download_clips()` is safe because
-`resume` makes yle-dl skip finished files.
+times, and then raises `ProbeTimeout`. While fetching metadata that ends the
+run with exit code 1; during a download it counts as a failed attempt.
 
 [yledl-metadata]: https://github.com/aajanki/yle-dl/blob/master/docs/metadata.md
 
@@ -191,12 +190,32 @@ yle-dl decides whether a file is complete by decoding all of it, and probes
 every stream again first. That made a re-run of a finished 10-episode series
 take 86 seconds. `cli._is_downloaded()` instead compares the duration in the
 file header with Areena's, using yle-dl's own 98 % limit. ffmpeg writes that
-duration when it finishes a file, so interrupted downloads don't pass.
+duration when it finishes a file, so interrupted downloads don't pass. The
+duration is that of the video track: the whole file is as long as its longest
+track, and complete subtitles would hide a video that is cut short.
 
-`_download_episodes()` then hands yle-dl only what is left: the original URL
-if nothing is downloaded yet, otherwise the page of each missing episode.
 The check looks at the corrected path, so a special that was moved to
 `Season 00` isn't downloaded again.
+
+## Failed downloads
+
+`cli._download_episode()` downloads one episode at a time from its own page
+into `<destdir>/.yle-dl-plex-unfinished/<program id>/`. The file gets its final
+name only after yle-dl reports success and the duration passes the check
+above, so an unfinished file never looks like a finished one. The work
+directory is below `destdir` so that the move is only a rename. It is removed
+after every attempt; what a killed run leaves there is removed when the same
+episode is downloaded again.
+
+yle-dl doesn't retry when ffmpeg fails, so we try each episode
+`DOWNLOAD_ATTEMPTS` times. If one still fails, the others are downloaded
+anyway, and metadata is written for the series and for every episode except
+the failed ones. The exit code is then 1. An older file with the final name is
+kept until a complete one replaces it.
+
+yle-dl catches Ctrl-C while ffmpeg runs and reports a normal failure.
+`yledl._keep_ctrl_c()` raises `KeyboardInterrupt` again, so that we stop (exit
+code 130) and don't retry.
 
 ## Series-page fallback chain
 

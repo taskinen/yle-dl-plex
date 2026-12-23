@@ -261,6 +261,11 @@ GitHub Actions runs all four on every PR and on pushes to `main`; see
 - **No clearlogo on some shows.** Not every Areena page advertises a
   transparent-PNG show logo. When none is present, `clearlogo.png` is
   skipped and Plex falls back to the text title.
+- **Failed downloads.** Each episode is tried up to three times. If it still
+  fails, the other episodes and their metadata are written anyway, the failed
+  ones are listed at the end, and the exit code is 1. Unfinished videos stay in
+  the hidden folder `.yle-dl-plex-unfinished` while they are downloaded, and
+  never get the name of a finished one.
 - **Re-runs are cheap.** Videos that are already downloaded completely
   are skipped, and unfinished ones are downloaded again. NFO and artwork are always
   regenerated, so you can re-run after Areena updates a series'

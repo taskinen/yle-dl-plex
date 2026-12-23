@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, create_autospec
 
 import pytest
-from yledl import RD_SUCCESS, YleDlDownloader
+from yledl import RD_FAILED, RD_SUCCESS, YleDlDownloader
 
 from yle_dl_plex import yledl
 
@@ -30,10 +30,10 @@ def test_fetch_episode_metadata(downloader: MagicMock, tmp_path: Path) -> None:
 
 def test_download_clips(downloader: MagicMock, tmp_path: Path) -> None:
     downloader.download_clips.return_value = RD_SUCCESS
-    assert yledl.download_clips(URL, tmp_path) == RD_SUCCESS
+    yledl.download_clips(URL, tmp_path)
 
 
 def test_download_clips_raises_on_failure(downloader: MagicMock, tmp_path: Path) -> None:
-    downloader.download_clips.return_value = yledl.RD_FAILED
+    downloader.download_clips.return_value = RD_FAILED
     with pytest.raises(yledl.DownloadFailed):
         yledl.download_clips(URL, tmp_path)
