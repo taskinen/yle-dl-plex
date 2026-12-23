@@ -1,6 +1,6 @@
 name: ffmpeg
 
-# Homebrew follows ffmpeg releases closely, unlike the Ubuntu runner's packages.
+# Homebrew follows ffmpeg releases closely, unlike Ubuntu's own packages.
 # The weekly run notices when a new ffmpeg release breaks yle-dl.
 
 on:
@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   download:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -35,10 +35,18 @@ jobs:
 
       - name: Install the latest ffmpeg
         run: |
+          # The runner has Homebrew, but not on PATH. Add only ffmpeg, so that
+          # Homebrew's other programs don't replace the runner's own.
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
           brew update --quiet
           brew install --quiet ffmpeg
-          ffmpeg -version | head -1
-          ffprobe -version | head -1
+          echo "$(brew --prefix ffmpeg)/bin" >> "$GITHUB_PATH"
+
+      - name: Show the ffmpeg version
+        run: |
+          which ffmpeg ffprobe
+          ffmpeg -version
+          ffprobe -version
 
       - name: Download a local test stream
         run: uv run --all-groups pytest -m ffmpeg
