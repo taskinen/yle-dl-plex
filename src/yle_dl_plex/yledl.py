@@ -84,7 +84,7 @@ def fetch_episode_metadata(url: str, destdir: Path) -> list[Episode]:
     Mirrors `yle-dl --showmetadata` but skips the JSON-on-stdout round trip.
     """
     w = _build_wiring(destdir)
-    raw = w.downloader.get_metadata(url, w.io, latest_only=False)
+    raw = w.downloader.get_metadata(url, w.io, w.filters)
     return [Episode.from_metadata(item) for item in raw]
 
 

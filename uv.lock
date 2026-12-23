@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.14"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -387,6 +387,15 @@ wheels = [
 ]
 
 [[package]]
+name = "pysocks"
+version = "1.7.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/bd/11/293dd436aea955d45fc4e8a35b6ae7270f5b8e00b53cf6c024c83b657a11/PySocks-1.7.1.tar.gz", hash = "sha256:3f8804571ebe159c380ac6de37643bb4685970655d3bba243530d6558b799aa0", size = 284429, upload-time = "2019-09-20T02:07:35.714Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/8d/59/b4572118e098ac8e46e399a1dd0f2d85403ce8bbaad9ec79373ed6badaf9/PySocks-1.7.1-py3-none-any.whl", hash = "sha256:2725bd0a9925919b9b51739eea5f9e2bae91e83288108a9ad338b2e3a4435ee5", size = 16725, upload-time = "2019-09-20T02:06:22.938Z" },
+]
+
+[[package]]
 name = "pytest"
 version = "9.0.3"
 source = { registry = "https://pypi.org/simple" }
@@ -429,6 +438,11 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/5f/a4/98b9c7c6428a668bf7e42ebb7c79d576a1c3c1e3ae2d47e674b468388871/requests-2.33.1.tar.gz", hash = "sha256:18817f8c57c6263968bc123d237e3b8b08ac046f5456bd1e307ee8f4250d3517", size = 134120, upload-time = "2026-03-30T16:09:15.531Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d7/8e/7540e8a2036f79a125c1d2ebadf69ed7901608859186c856fa0388ef4197/requests-2.33.1-py3-none-any.whl", hash = "sha256:4e6d1ef462f3626a1f0a0a9c42dd93c63bad33f9f1c1937509b8c5c8718ab56a", size = 64947, upload-time = "2026-03-30T16:09:13.83Z" },
+]
+
+[package.optional-dependencies]
+socks = [
+    { name = "pysocks" },
 ]
 
 [[package]]
@@ -497,16 +511,16 @@ wheels = [
 
 [[package]]
 name = "yle-dl"
-version = "20250730"
+version = "20261106"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "configargparse" },
     { name = "lxml" },
-    { name = "requests" },
+    { name = "requests", extra = ["socks"] },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a1/92/f2c10d7390899c9f26e08102143d9c0a8d375a7d7a7314e17913ddfa162e/yle_dl-20250730.tar.gz", hash = "sha256:2122741f515d5829eff28b2f6b96c251f4f7434412ea6c3ca60e526e60563c89", size = 82222, upload-time = "2025-07-30T07:53:03.579Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/03/7b/a8bb4db61ec4736c2f09397382090601c160eaff766f743a0d9ce8fd1ac6/yle_dl-20261106.tar.gz", hash = "sha256:924f0e49650f47d6753d819bd10fc7dd8fef8ae7019bbaafdbc3a59087db2797", size = 87102, upload-time = "2026-11-06T16:28:27.88Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c0/f1/5fb15cb7c12ce78a6ef65c9ec44e6d96b98abe48b9bdc299f1273ee69441/yle_dl-20250730-py3-none-any.whl", hash = "sha256:e7e06037534cce0204b34a497facc1118f5460f5b2decb1c818f0bbd7d305763", size = 72949, upload-time = "2025-07-30T07:53:02.027Z" },
+    { url = "https://files.pythonhosted.org/packages/23/0a/cfb6865e46a7ec1c3ea61b22db61639c57fa87954ecc8ac186a213d44090/yle_dl-20261106-py3-none-any.whl", hash = "sha256:44c101865fa2f869a8713ec340eeb9aa337a4fa01ac829b7db5beb087c040d9d", size = 75633, upload-time = "2026-11-06T16:28:26.625Z" },
 ]
 
 [[package]]
@@ -534,7 +548,7 @@ requires-dist = [
     { name = "beautifulsoup4", specifier = ">=4.12" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "lxml", specifier = ">=5.0" },
-    { name = "yle-dl", specifier = ">=20250730" },
+    { name = "yle-dl", specifier = ">=20261106" },
 ]
 
 [package.metadata.requires-dev]

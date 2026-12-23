@@ -7,7 +7,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Timo Taskinen", email = "timo.taskinen@iki.fi" }]
 dependencies = [
-  "yle-dl>=20250730",
+  "yle-dl>=20261106",
   "httpx>=0.27",
   "beautifulsoup4>=4.12",
   "lxml>=5.0",
