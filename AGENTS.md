@@ -277,7 +277,9 @@ and on pushes to `main`. The `test` job runs with a read-only token and
 uploads `junit.xml` and `.coverage`; the separate `report` job has the
 write permissions, publishes the test results and coverage, and must not
 install dependencies or run project code. Third-party actions are pinned
-to commit SHAs with the version in a comment. `cli.main()`'s orchestration and
+to commit SHAs with the version in a comment. Dependabot
+(`.github/dependabot.yml`) opens weekly PRs that update the actions and the
+Python dependencies, one week after a release at the earliest. `cli.main()`'s orchestration and
 `yledl.download_clips()` are intentionally not unit-tested — they wrap
 upstream yle-dl internals and would require either heavy mocking or a
 live network/ffmpeg path. Their building blocks (path/season helpers,
