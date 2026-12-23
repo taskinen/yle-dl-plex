@@ -187,10 +187,16 @@ Two CDN hosts appear in series pages:
 
 ## yle-dl version pinning
 
-`yle-dl >= 20250730`. Older versions don't expose the `thumbnail` metadata
-field nor emit absolute paths in `filename` from `--showmetadata`. The
-Python wrapper still handles relative `filename` values via
-`_resolve_path()`, but the absolute-path form (≥ 20250730) is what we test
+`yle-dl >= 20261106`. Two things set this minimum:
+
+- Older versions pass `-thread_queue_size` to ffmpeg in a position that
+  current ffmpeg versions reject (seen with yle-dl 20250730 and ffmpeg 9.1),
+  so every download fails.
+- `YleDlDownloader.get_metadata()` takes a `StreamFilters` object. In
+  20250730 it took a `latest_only` flag instead.
+
+The Python wrapper still handles relative `filename` values via
+`_resolve_path()`, but yle-dl emits absolute paths and that is what we test
 against.
 
 ## CLI surface
@@ -240,6 +246,9 @@ to commit SHAs with the version in a comment. `cli.main()`'s orchestration and
 upstream yle-dl internals and would require either heavy mocking or a
 live network/ffmpeg path. Their building blocks (path/season helpers,
 HTTP fetch, NFO writers, parsing) are covered individually.
+`tests/test_yledl_api.py` checks that our calls match the signatures of
+the installed yle-dl, because mypy ignores its missing type information.
+It does not catch incompatibilities between yle-dl and ffmpeg.
 
 ## Maintenance
 
