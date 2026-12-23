@@ -14,6 +14,7 @@ import threading
 from collections.abc import Iterator
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 from yledl import RD_SUCCESS
@@ -33,6 +34,12 @@ SUBTITLES = "1\n00:00:00,500 --> 00:00:02,000\nHei\n"
 
 
 class _QuietHandler(SimpleHTTPRequestHandler):
+    forwarded_for: ClassVar[list[str | None]] = []
+
+    def do_GET(self) -> None:
+        self.forwarded_for.append(self.headers.get("X-Forwarded-For"))
+        super().do_GET()
+
     def log_message(self, format: str, *args: object) -> None:
         pass
 
@@ -76,3 +83,6 @@ def test_download(stream_url: str, tmp_path: Path) -> None:
     result = json.loads(probe.stdout)
     assert [s["codec_type"] for s in result["streams"]] == ["video", "audio", "subtitle"]
     assert float(result["format"]["duration"]) == pytest.approx(4, abs=0.5)
+
+    # Neither ffprobe nor ffmpeg sent an X-Forwarded-For header.
+    assert set(_QuietHandler.forwarded_for) == {None}

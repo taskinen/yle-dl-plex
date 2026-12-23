@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from ipaddress import ip_address, ip_network
 from pathlib import Path
 from unittest.mock import MagicMock, create_autospec
 
@@ -38,9 +37,3 @@ def test_download_clips_raises_on_failure(downloader: MagicMock, tmp_path: Path)
     downloader.download_clips.return_value = yledl.RD_FAILED
     with pytest.raises(yledl.DownloadFailed):
         yledl.download_clips(URL, tmp_path)
-
-
-def test_wiring_sets_forwarded_for_address(tmp_path: Path) -> None:
-    # Without a value, yle-dl's ffprobe requests carry "X-Forwarded-For: None".
-    address = yledl._build_wiring(tmp_path).io.x_forwarded_for
-    assert ip_address(address) in ip_network("91.152.0.0/13")
