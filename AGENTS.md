@@ -191,8 +191,9 @@ episode's, so the series ID comes from the `TVSeries` node. The logo search
 needs it too: image names contain the ID of the item they belong to
 (`13-<program id>-<timestamp>`), and episode pages preload the episode
 thumbnail and rating icons with the same `crop_limit,w_<n>` transformation
-as a logo. Episode pages don't carry the show's logo, so a run with an
-episode URL doesn't write `clearlogo.png`.
+as a logo. Episode pages don't carry the show's logo, so
+`cli._fetch_series_metadata()` also fetches the series page when the URL
+points to an episode of a series, and takes only the logo from it.
 
 **Episode-page blur quirk.** When the user passes an *episode* URL
 rather than a series URL, the page serves the hero as a decorative
