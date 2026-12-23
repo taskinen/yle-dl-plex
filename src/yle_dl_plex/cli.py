@@ -153,9 +153,15 @@ def _series_dir(episode_abs_path: Path, destdir: Path) -> Path:
     return destdir / first_component
 
 
+def _add_extension(base: Path, ext: str) -> Path:
+    # Not `with_suffix()`: it would replace the end of a name that contains
+    # a dot ("su 26.6.2022" -> "su 26.6.nfo").
+    return base.with_name(base.name + ext)
+
+
 def _find_video_file(base: Path) -> Path | None:
     for ext in VIDEO_EXTENSIONS:
-        candidate = base.with_suffix(ext)
+        candidate = _add_extension(base, ext)
         if candidate.is_file():
             return candidate
     return None
@@ -285,7 +291,7 @@ def _process_episode(
     program_id = ep.program_id or extract_program_id(ep.webpage)
 
     write_episode_nfo(
-        base.with_suffix(".nfo"),
+        _add_extension(base, ".nfo"),
         EpisodeNfo(
             title=_clean_episode_title(ep.title, series_title),
             showtitle=series_title,
@@ -300,7 +306,7 @@ def _process_episode(
     )
 
     if ep.thumbnail:
-        if not fetch_to_file(http, ep.thumbnail, base.with_suffix(".jpg")):
+        if not fetch_to_file(http, ep.thumbnail, _add_extension(base, ".jpg")):
             log.warning("Failed to download thumbnail for %r.", base.name)
     else:
         log.warning("No thumbnail URL in metadata for %r (older yle-dl?).", base.name)

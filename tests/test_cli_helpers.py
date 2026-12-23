@@ -91,6 +91,11 @@ class TestFindVideoFile:
     def test_returns_none_when_absent(self, tmp_path: Path) -> None:
         assert _find_video_file(tmp_path / "missing") is None
 
+    def test_name_with_dots(self, tmp_path: Path) -> None:
+        video = tmp_path / "Show - S01E02 - su 26.6.2022.mkv"
+        video.touch()
+        assert _find_video_file(tmp_path / "Show - S01E02 - su 26.6.2022") == video
+
 
 # --------------------------------------------------------------------------- #
 # _parse_season_episode                                                       #
