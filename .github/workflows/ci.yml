@@ -187,10 +187,3 @@ jobs:
           MINIMUM_GREEN: 85
           MINIMUM_ORANGE: 70
           ANNOTATE_MISSING_LINES: true
-
-      - name: Temporary test of the coverage data push
-        uses: ./.coverage-action
-        with:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ACTIVITY: save_coverage_data_files
-          COVERAGE_DATA_BRANCH: tmp-coverage-data-test
