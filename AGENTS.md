@@ -38,6 +38,12 @@ The directory + filename structure comes from the `yle-dl` output template
 `${series}/${season}/${series} - ${episode_or_date} - ${title}`, which lives
 in `yle_dl_plex.yledl.OUTPUT_TEMPLATE` and is passed to `TitleFormatter`.
 
+**Dots in titles.** Some shows use a date such as `su 26.6.2022` as the
+episode title. yle-dl's file name always ends in an extension, so
+`with_suffix("")` is safe for removing it, but the result must not go
+through `with_suffix()` again, which would remove `.2022`. Use
+`cli._add_extension()`.
+
 **Season-less shows.** When the series has no `Kausi N` season markers (a
 date-only show like https://areena.yle.fi/1-63711925), `TitleFormatter`
 expands `${season}` to the empty string. The surrounding `/` literals
