@@ -116,12 +116,14 @@ place every episode directly in `<series>/`, not in `Season 00/`.
 
 `yledl/__init__.py`'s `__all__` exports `YleDlDownloader`, `IOContext`,
 `StreamFilters`, `StreamAction`, and the `RD_*` exit codes. Wiring
-`YleDlDownloader` also needs three classes that are **not** in `__all__`:
+`YleDlDownloader` also needs these names that are **not** in `__all__`:
 
 ```python
 from yledl.http import HttpClient
 from yledl.titleformatter import TitleFormatter
 from yledl.geolocation import AreenaGeoLocation
+from yledl.ffmpeg import Ffprobe
+from yledl.errors import FfmpegNotFoundError
 ```
 
 We accept this internal-API surface because the upstream CLI entry point
@@ -156,6 +158,14 @@ default to `None`/`False` when you construct `IOContext` yourself:
   re-runs refuse to overwrite existing files instead of skipping them.
 
 `yledl._build_wiring` sets both explicitly to match the CLI's behavior.
+
+**No `X-Forwarded-For` header.** yle-dl's CLI sends a random Finnish address
+in this header to get around region restrictions. We don't, because that is
+out of scope for this tool, so `x_forwarded_for` stays `None`. yle-dl then
+leaves the header out of downloads, but its `Ffprobe` would send the literal
+value `None`. `_PlainFfprobe` repeats yle-dl's ffprobe call without the
+header, and `_PlainIOContext` makes yle-dl use it. When updating yle-dl,
+compare it with `Ffprobe.show_programs_for_url()`.
 
 **ffprobe timeouts.** Newer yle-dl versions limit each ffprobe call to 20
 seconds and let `subprocess.TimeoutExpired` escape. `_retry_probe_timeout`

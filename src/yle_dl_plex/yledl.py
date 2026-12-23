@@ -12,6 +12,7 @@ internal-API surface yle-dl itself depends on.
 from __future__ import annotations
 
 import functools
+import json
 import logging
 import subprocess
 from collections.abc import Callable, Mapping
@@ -20,6 +21,8 @@ from pathlib import Path
 from typing import Any
 
 from yledl import RD_FAILED, RD_INCOMPLETE, RD_SUCCESS, IOContext, StreamFilters, YleDlDownloader
+from yledl.errors import FfmpegNotFoundError
+from yledl.ffmpeg import Ffprobe
 from yledl.geolocation import AreenaGeoLocation
 from yledl.http import HttpClient
 from yledl.titleformatter import TitleFormatter
@@ -75,6 +78,29 @@ class SeriesTitleFormatter(TitleFormatter):  # type: ignore[misc]
         return str(super()._substitute(values))
 
 
+class _PlainFfprobe(Ffprobe):  # type: ignore[misc]
+    """Probe streams without an `X-Forwarded-For` header.
+
+    yle-dl always adds the header here, even without an address, and then
+    sends `X-Forwarded-For: None`. Apart from the header this is the same
+    call as in yle-dl.
+    """
+
+    def show_programs_for_url(self, url: str) -> Any:
+        args = [self.ffprobe_binary, "-loglevel", "warning", "-show_programs"]
+        args += ["-print_format", "json=c=1"]
+        args += ["-analyzeduration", "10000000", "-probesize", "80000000", "-i", url]
+        try:
+            return json.loads(subprocess.check_output(args, timeout=20))
+        except FileNotFoundError:
+            raise FfmpegNotFoundError() from None
+
+
+class _PlainIOContext(IOContext):  # type: ignore[misc]
+    def ffprobe(self) -> _PlainFfprobe:
+        return _PlainFfprobe(self.ffprobe_binary, self.ffmpeg_binary, None)
+
+
 @dataclass(frozen=True, slots=True)
 class _Wiring:
     downloader: YleDlDownloader
@@ -88,7 +114,7 @@ def _build_wiring(destdir: Path) -> _Wiring:
     # `preferred_format`, `Downloader.file_extension()` crashes during a
     # real download. With `resume=True`, re-runs skip already-downloaded
     # files instead of refusing to overwrite.
-    io = IOContext(
+    io = _PlainIOContext(
         destdir=str(destdir),
         create_dirs=True,
         preferred_format="mkv",
