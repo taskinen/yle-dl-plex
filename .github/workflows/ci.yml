@@ -157,9 +157,31 @@ jobs:
           comment_mode: always
           report_individual_runs: true
 
+      # The action builds from a base image that it pins only by tag. Check it
+      # out and pin the image to a digest, because this job has write access.
+      # When updating the action, take the new tag from its Dockerfile and
+      # update the digest too.
+      - name: Check out the coverage action
+        if: always()
+        uses: actions/checkout@v7
+        with:
+          repository: py-cov-action/python-coverage-comment-action
+          ref: 281cb0dcb5b15d4773037d51873558fddc5a7df8 # v4.7
+          path: .coverage-action
+          persist-credentials: false
+
+      - name: Pin the coverage action's base image
+        if: always()
+        env:
+          IMAGE: ghcr.io/py-cov-action/python-coverage-comment-action-base:v7
+          DIGEST: sha256:40fae26189141a0add75427c75481803bbb544aefab06d96d550a731e7fc9ab3
+        run: |
+          sed -i "s|^FROM ${IMAGE}\$|FROM ${IMAGE}@${DIGEST}|" .coverage-action/Dockerfile
+          grep -Fx "FROM ${IMAGE}@${DIGEST}" .coverage-action/Dockerfile
+
       - name: Coverage report
         if: always()
-        uses: py-cov-action/python-coverage-comment-action@281cb0dcb5b15d4773037d51873558fddc5a7df8 # v4.7
+        uses: ./.coverage-action
         with:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MINIMUM_GREEN: 85

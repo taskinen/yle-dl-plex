@@ -269,6 +269,11 @@ uv run yle-dl-plex --metadata-only --destdir /path/to/library \
 
 ## Tests and CI
 
+The coverage action builds from a base image that it pins only by tag, and
+it runs in the job with write access. CI therefore checks the action out to
+`.coverage-action/`, pins the image to a digest and runs it from there.
+Update the commit and the digest together; Dependabot can't do it.
+
 Unit tests live in `tests/` (pytest, with respx for httpx mocking and
 `tmp_path` for filesystem-touching code). Run them with `uv run pytest`
 after `uv sync --all-groups`. GitHub Actions (`.github/workflows/ci.yml`)
