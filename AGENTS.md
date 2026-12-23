@@ -46,7 +46,7 @@ through `with_suffix()` again, which would remove `.2022`. Use
 `cli._add_extension()`.
 
 **Season-less shows.** When the series has no `Kausi N` season markers (a
-date-only show like https://areena.yle.fi/1-63711925), `TitleFormatter`
+date-only show like https://areena.yle.fi/1-4245753), `TitleFormatter`
 expands `${season}` to the empty string. The surrounding `/` literals
 remain, so the rendered path collapses to a single separator and episodes
 land directly in `<destdir>/<series>/` without a `<season>/` subdirectory.
