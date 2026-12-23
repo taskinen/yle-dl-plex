@@ -50,3 +50,9 @@ jobs:
 
       - name: Download a local test stream
         run: uv run --all-groups pytest -m ffmpeg
+
+      - name: Temporary check that the test fails with an old yle-dl
+        run: |
+          uv run --all-groups --with yle-dl==20260716 pytest -m ffmpeg 2>&1 | tee old.log || true
+          grep 'thread_queue_size' old.log
+          grep '1 failed' old.log
