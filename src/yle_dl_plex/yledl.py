@@ -64,13 +64,23 @@ class Episode:
 
 
 class SeriesTitleFormatter(TitleFormatter):  # type: ignore[misc]
-    """Use the program's title as the series name when yle-dl leaves it empty.
+    """Fill in the series name and season number when yle-dl leaves them empty.
 
-    That happens for standalone programs (films, single documentaries). It
-    can also happen for an episode that has the same title as its series and
-    no subheading. Without a series name the path would have no series
+    A numbered episode without a season gets season 1, because Plex expects
+    a miniseries to use "Season 01".
+
+    The program's title is used as the series name if that is empty. That
+    happens for standalone programs (films, single documentaries). It can
+    also happen for an episode that has the same title as its series and no
+    subheading. Without a series name the path would have no series
     directory.
     """
+
+    def format(self, *args: Any, **kwargs: Any) -> str | None:
+        if kwargs.get("episode") and not kwargs.get("season"):
+            kwargs["season"] = 1
+        path: str | None = super().format(*args, **kwargs)
+        return path
 
     def _substitute(self, values: Mapping[str, str | None]) -> str:
         if not values.get("series"):
