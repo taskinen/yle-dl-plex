@@ -231,7 +231,11 @@ Unit tests live in `tests/` (pytest, with respx for httpx mocking and
 `tmp_path` for filesystem-touching code). Run them with `uv run pytest`
 after `uv sync --all-groups`. GitHub Actions (`.github/workflows/ci.yml`)
 runs ruff, ruff format --check, mypy --strict, and pytest on every PR
-and on pushes to `main`. `cli.main()`'s orchestration and
+and on pushes to `main`. The `test` job runs with a read-only token and
+uploads `junit.xml` and `.coverage`; the separate `report` job has the
+write permissions, publishes the test results and coverage, and must not
+install dependencies or run project code. Third-party actions are pinned
+to commit SHAs with the version in a comment. `cli.main()`'s orchestration and
 `yledl.download_clips()` are intentionally not unit-tested — they wrap
 upstream yle-dl internals and would require either heavy mocking or a
 live network/ffmpeg path. Their building blocks (path/season helpers,
