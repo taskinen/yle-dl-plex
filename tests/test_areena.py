@@ -53,8 +53,14 @@ class TestResizeYleImage:
             "https://images.cdn.yle.fi/image/upload/w_1920,ar_16:9/v123/abc.jpg"
         )
 
-    def test_img_cdn_host_unchanged(self) -> None:
-        url = "https://img.img-cdn.yle.fi/foo/w_640,ar_16:9/bar.jpg"
+    def test_img_cdn_json_ld_image_rewrites_width(self) -> None:
+        url = "https://img.img-cdn.yle.fi/f_jpg,crop_limit,w_1920,h_1920/13-1-1-2"
+        assert resize_yle_image(url, 1000) == (
+            "https://img.img-cdn.yle.fi/f_jpg,crop_limit,w_1000,h_1920/13-1-1-2"
+        )
+
+    def test_img_cdn_hero_unchanged(self) -> None:
+        url = "https://img.img-cdn.yle.fi/crop_fill,ar_16:9,focus_top,w_3840/13-1-1-2"
         assert resize_yle_image(url, 1920) == url
 
     def test_no_width_token_unchanged(self) -> None:

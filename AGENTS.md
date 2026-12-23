@@ -178,12 +178,15 @@ Two CDN hosts appear in series pages:
 - `images.cdn.yle.fi` — supports on-the-fly resize via a `w_<n>` segment
   in the path. We rewrite this with `resize_yle_image()` to request
   poster at **1000 px** and background at **1920 px** wide.
-- `img.img-cdn.yle.fi` — the preload hero CDN. Multiple widths are
-  advertised in the `imagesrcset`/`srcset` attribute and we already pick
-  the widest, so we leave the URL alone. The same host serves the
-  transparent-PNG show logo via a separate `crop_limit,w_<n>` preload
-  link; `_extract_logo()` strips that transformation segment to request
-  the original, full-resolution asset (saved as `clearlogo.png`).
+- `img.img-cdn.yle.fi` — serves JSON-LD images and the preload hero.
+  JSON-LD URLs (`crop_limit,w_<n>,h_<n>`) are resized to the same widths as
+  above; the CDN never enlarges an image. For the hero (`crop_fill`),
+  multiple widths are advertised in the `imagesrcset`/`srcset` attribute
+  and we already pick the widest, so we leave the URL alone. The same
+  host serves the transparent-PNG show logo via a separate
+  `crop_limit,w_<n>` preload link; `_extract_logo()` strips that
+  transformation segment to request the original, full-resolution asset
+  (saved as `clearlogo.png`).
 
 ## yle-dl version pinning
 
