@@ -258,8 +258,8 @@ GitHub Actions runs all four on every PR and on pushes to `main`; see
 - **No clearlogo on some shows.** Not every Areena page advertises a
   transparent-PNG show logo. When none is present, `clearlogo.png` is
   skipped and Plex falls back to the text title.
-- **Re-runs are cheap.** `yle-dl-plex` enables `yle-dl`'s resume mode,
-  so already-downloaded files are skipped. NFO and artwork are always
+- **Re-runs are cheap.** Videos that are already downloaded completely
+  are skipped, and unfinished ones are downloaded again. NFO and artwork are always
   regenerated, so you can re-run after Areena updates a series'
   metadata and pick up the new description / poster.
 

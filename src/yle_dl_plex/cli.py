@@ -16,6 +16,7 @@ import dataclasses
 import logging
 import os
 import re
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -243,6 +244,51 @@ def _corrected_episode_path(ep: Episode, series_dir: Path, destdir: Path, season
     return series_dir / SPECIALS_DIRNAME / abs_path.name
 
 
+def _video_duration(video: Path) -> float:
+    """Return the duration in the file header, or 0 if there is none.
+
+    ffmpeg writes the duration when it finishes a file, so an interrupted
+    download has none, or one that is too short.
+    """
+    args = ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0"]
+    try:
+        result = subprocess.run(
+            [*args, f"file:{video}"], capture_output=True, text=True, timeout=20, check=True
+        )
+        return float(result.stdout)
+    except OSError, subprocess.SubprocessError, ValueError:
+        return 0
+
+
+def _is_downloaded(ep: Episode, series_dir: Path, destdir: Path, seasoned: bool) -> bool:
+    path = _corrected_episode_path(ep, series_dir, destdir, seasoned)
+    video = _find_video_file(path.with_suffix(""))
+    if video is None or ep.duration_seconds <= 0:
+        return False
+    # yle-dl uses the same 98 % limit.
+    return _video_duration(video) >= 0.98 * ep.duration_seconds
+
+
+def _download_episodes(
+    url: str, episodes: list[Episode], pending: list[Episode], destdir: Path
+) -> int:
+    """Download the `pending` episodes. Returns the yle-dl exit code."""
+    if len(pending) == len(episodes) or not all(ep.webpage for ep in pending):
+        return yledl.download_clips(url, destdir)
+    code: int = yledl.RD_SUCCESS
+    failure: yledl.DownloadFailed | None = None
+    for ep in pending:
+        try:
+            code = max(code, yledl.download_clips(ep.webpage, destdir))
+        except yledl.DownloadFailed as exc:
+            # Like yle-dl, try the other episodes before giving up.
+            log.error("%s", exc)
+            failure = exc
+    if failure:
+        raise failure
+    return code
+
+
 def _relocate_orphan_episode(ep: Episode, series_dir: Path, destdir: Path, seasoned: bool) -> None:
     original = _resolve_path(ep.filename, destdir)
     corrected = _corrected_episode_path(ep, series_dir, destdir, seasoned)
@@ -444,9 +490,16 @@ def main(argv: list[str] | None = None) -> int:
         if args.metadata_only:
             log.info("Skipping download (--metadata-only).")
         else:
-            log.info("Downloading episodes with yle-dl ...")
+            pending = [
+                ep for ep in episodes if not _is_downloaded(ep, series_dir, destdir, seasoned)
+            ]
+            log.info(
+                "Downloading %d episodes with yle-dl (%d already downloaded) ...",
+                len(pending),
+                len(episodes) - len(pending),
+            )
             try:
-                code = yledl.download_clips(args.url, destdir)
+                code = _download_episodes(args.url, episodes, pending, destdir)
             except (yledl.DownloadFailed, yledl.ProbeTimeout) as exc:
                 log.error("%s", exc)
                 return 1
