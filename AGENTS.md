@@ -166,6 +166,19 @@ error message and exit code 1. Repeating `download_clips()` is safe because
 
 [yledl-metadata]: https://github.com/aajanki/yle-dl/blob/master/docs/metadata.md
 
+## Skipping finished downloads
+
+yle-dl decides whether a file is complete by decoding all of it, and probes
+every stream again first. That made a re-run of a finished 10-episode series
+take 86 seconds. `cli._is_downloaded()` instead compares the duration in the
+file header with Areena's, using yle-dl's own 98 % limit. ffmpeg writes that
+duration when it finishes a file, so interrupted downloads don't pass.
+
+`_download_episodes()` then hands yle-dl only what is left: the original URL
+if nothing is downloaded yet, otherwise the page of each missing episode.
+The check looks at the corrected path, so a special that was moved to
+`Season 00` isn't downloaded again.
+
 ## Series-page fallback chain
 
 Implemented in `areena.build_series_metadata()`:
