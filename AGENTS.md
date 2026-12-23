@@ -116,12 +116,13 @@ place every episode directly in `<series>/`, not in `Season 00/`.
 
 `yledl/__init__.py`'s `__all__` exports `YleDlDownloader`, `IOContext`,
 `StreamFilters`, `StreamAction`, and the `RD_*` exit codes. Wiring
-`YleDlDownloader` also needs three classes that are **not** in `__all__`:
+`YleDlDownloader` also needs these names that are **not** in `__all__`:
 
 ```python
 from yledl.http import HttpClient
 from yledl.titleformatter import TitleFormatter
 from yledl.geolocation import AreenaGeoLocation
+from yledl.io import random_elisa_ipv4
 ```
 
 We accept this internal-API surface because the upstream CLI entry point
@@ -145,7 +146,7 @@ emitted twice: once raw by yle-dl's handler, and once with our
 ours. We also clamp `httpx`/`httpcore`/`urllib3` to `WARNING` unless
 `--verbose` — httpx's INFO records (one per request) are too noisy.
 
-**`IOContext` gotcha.** Two fields the yle-dl CLI always populates
+**`IOContext` gotcha.** Three fields the yle-dl CLI always populates
 default to `None`/`False` when you construct `IOContext` yourself:
 
 - `preferred_format` — `None` by default; the CLI sets `'mkv'` (the
@@ -154,8 +155,11 @@ default to `None`/`False` when you construct `IOContext` yourself:
   `AttributeError: 'NoneType' object has no attribute 'startswith'`.
 - `resume` — `False` by default; the CLI sets `True`. With resume off,
   re-runs refuse to overwrite existing files instead of skipping them.
+- `x_forwarded_for` — `None` by default; the CLI sets a random address from
+  a Finnish network. With `None`, yle-dl's ffprobe requests carry the literal
+  header `X-Forwarded-For: None`.
 
-`yledl._build_wiring` sets both explicitly to match the CLI's behavior.
+`yledl._build_wiring` sets them explicitly to match the CLI's behavior.
 
 **ffprobe timeouts.** Newer yle-dl versions limit each ffprobe call to 20
 seconds and let `subprocess.TimeoutExpired` escape. `_retry_probe_timeout`

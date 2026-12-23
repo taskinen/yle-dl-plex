@@ -2,9 +2,9 @@
 
 We use the upstream Python package rather than shelling out to its CLI. The
 public surface in `yledl.__all__` is enough to drive a download, but
-constructing the downloader requires three helpers that live in submodules
+constructing the downloader requires helpers that live in submodules
 (`yledl.http.HttpClient`, `yledl.titleformatter.TitleFormatter`,
-`yledl.geolocation.AreenaGeoLocation`) — the upstream CLI entry point
+`yledl.geolocation.AreenaGeoLocation`, `yledl.io.random_elisa_ipv4`) — the upstream CLI entry point
 (`yledl/yledl.py:main`) uses these same imports, so we accept the same
 internal-API surface yle-dl itself depends on.
 """
@@ -22,6 +22,7 @@ from typing import Any
 from yledl import RD_FAILED, RD_INCOMPLETE, RD_SUCCESS, IOContext, StreamFilters, YleDlDownloader
 from yledl.geolocation import AreenaGeoLocation
 from yledl.http import HttpClient
+from yledl.io import random_elisa_ipv4
 from yledl.titleformatter import TitleFormatter
 
 log = logging.getLogger("yle_dl_plex")
@@ -87,12 +88,14 @@ def _build_wiring(destdir: Path) -> _Wiring:
     # but the yle-dl CLI always sets them (defaults: 'mkv', True). Without
     # `preferred_format`, `Downloader.file_extension()` crashes during a
     # real download. With `resume=True`, re-runs skip already-downloaded
-    # files instead of refusing to overwrite.
+    # files instead of refusing to overwrite. Without `x_forwarded_for`,
+    # ffprobe requests carry the header `X-Forwarded-For: None`.
     io = IOContext(
         destdir=str(destdir),
         create_dirs=True,
         preferred_format="mkv",
         resume=True,
+        x_forwarded_for=random_elisa_ipv4(),
     )
     httpclient = HttpClient(io)
     title_formatter = SeriesTitleFormatter(OUTPUT_TEMPLATE)
