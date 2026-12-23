@@ -11,16 +11,19 @@ internal-API surface yle-dl itself depends on.
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import json
 import logging
+import signal
 import subprocess
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from types import FrameType
 from typing import Any
 
-from yledl import RD_FAILED, RD_INCOMPLETE, RD_SUCCESS, IOContext, StreamFilters, YleDlDownloader
+from yledl import RD_SUCCESS, IOContext, StreamFilters, YleDlDownloader
 from yledl.errors import FfmpegNotFoundError
 from yledl.ffmpeg import Ffprobe
 from yledl.geolocation import AreenaGeoLocation
@@ -176,27 +179,44 @@ def fetch_episode_metadata(url: str, destdir: Path) -> list[Episode]:
 
 
 class DownloadFailed(RuntimeError):
-    """yle-dl returned RD_FAILED."""
+    """An episode could not be downloaded completely."""
+
+
+@contextlib.contextmanager
+def _keep_ctrl_c() -> Iterator[None]:
+    """Raise KeyboardInterrupt again if yle-dl swallowed it.
+
+    yle-dl catches Ctrl-C while ffmpeg runs and reports it like any other
+    failure, so the caller would try the download again.
+    """
+    pressed = False
+
+    def handler(signum: int, frame: FrameType | None) -> None:
+        nonlocal pressed
+        pressed = True
+        raise KeyboardInterrupt
+
+    previous = signal.signal(signal.SIGINT, handler)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGINT, previous)
+        if pressed:
+            raise KeyboardInterrupt
 
 
 @_retry_probe_timeout
-def download_clips(url: str, destdir: Path) -> int:
-    """Download every clip discovered at `url`. Returns the yle-dl exit code.
-
-    Raises DownloadFailed when the result is RD_FAILED. RD_INCOMPLETE is
-    returned as-is so the caller can warn instead of aborting.
-    """
+def download_clips(url: str, destdir: Path) -> None:
+    """Download every clip discovered at `url`, or raise DownloadFailed."""
     w = _build_wiring(destdir)
-    code: int = int(w.downloader.download_clips(url, w.io, w.filters))
-    if code == RD_FAILED:
+    with _keep_ctrl_c():
+        code = w.downloader.download_clips(url, w.io, w.filters)
+    if code != RD_SUCCESS:
         raise DownloadFailed(f"yle-dl reported a failure downloading {url!r}")
-    return code
 
 
 __all__ = [
     "OUTPUT_TEMPLATE",
-    "RD_INCOMPLETE",
-    "RD_SUCCESS",
     "DownloadFailed",
     "Episode",
     "ProbeTimeout",

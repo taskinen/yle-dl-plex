@@ -2,16 +2,15 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
-from unittest.mock import Mock, call
+from unittest.mock import Mock
 
 import pytest
 
-from yle_dl_plex import cli, yledl
-from yle_dl_plex.yledl import DownloadFailed, Episode
-
-URL = "https://areena.yle.fi/1-1"
+from yle_dl_plex import cli
+from yle_dl_plex.yledl import Episode
 
 
 def episode(number: int) -> Episode:
@@ -27,19 +26,50 @@ def episode(number: int) -> Episode:
 EPISODES = [episode(1), episode(2), episode(3)]
 
 
-@pytest.fixture
-def download(monkeypatch: pytest.MonkeyPatch) -> Mock:
-    mock = Mock(return_value=yledl.RD_SUCCESS)
-    monkeypatch.setattr(cli.yledl, "download_clips", mock)
-    return mock
-
-
 class TestVideoDuration:
-    @pytest.mark.parametrize(("stdout", "expected"), [("100.5\n", 100.5), ("N/A\n", 0), ("", 0)])
+    @pytest.mark.parametrize(
+        ("info", "expected"),
+        [
+            # Matroska: the subtitles are longer than the video.
+            (
+                {
+                    "streams": [
+                        {"codec_type": "video", "tags": {"DURATION": "00:01:20.500000000"}},
+                        {"codec_type": "audio", "tags": {"DURATION": "00:01:21.000000000"}},
+                        {"codec_type": "subtitle", "tags": {"DURATION": "01:00:00.000000000"}},
+                    ],
+                    "format": {"duration": "3600.0"},
+                },
+                80.5,
+            ),
+            # MP4
+            (
+                {
+                    "streams": [{"codec_type": "video", "duration": "80.5"}],
+                    "format": {"duration": "90"},
+                },
+                80.5,
+            ),
+            # Radio programs have no video.
+            (
+                {
+                    "streams": [{"codec_type": "audio", "duration": "80.5"}],
+                    "format": {"duration": "80.5"},
+                },
+                80.5,
+            ),
+            # No track duration
+            ({"streams": [{"codec_type": "video"}], "format": {"duration": "80.5"}}, 80.5),
+            # Interrupted download
+            ({"streams": [{"codec_type": "video"}], "format": {}}, 0),
+            ({"streams": [], "format": {}}, 0),
+        ],
+    )
     def test_reads_ffprobe_output(
-        self, monkeypatch: pytest.MonkeyPatch, stdout: str, expected: float
+        self, monkeypatch: pytest.MonkeyPatch, info: dict[str, object], expected: float
     ) -> None:
-        monkeypatch.setattr(subprocess, "run", Mock(return_value=Mock(stdout=stdout)))
+        run = Mock(return_value=Mock(stdout=json.dumps(info)))
+        monkeypatch.setattr(subprocess, "run", run)
         assert cli._video_duration(Path("video.mkv")) == expected
 
     @pytest.mark.parametrize(
@@ -82,23 +112,3 @@ class TestIsDownloaded:
         video.touch()
         monkeypatch.setattr(cli, "_video_duration", Mock(return_value=100))
         assert cli._is_downloaded(special, tmp_path / "Show", tmp_path, True)
-
-
-class TestDownloadEpisodes:
-    def test_nothing_downloaded_uses_original_url(self, download: Mock, tmp_path: Path) -> None:
-        cli._download_episodes(URL, EPISODES, EPISODES, tmp_path)
-        assert download.call_args_list == [call(URL, tmp_path)]
-
-    def test_everything_downloaded_skips_yle_dl(self, download: Mock, tmp_path: Path) -> None:
-        assert cli._download_episodes(URL, EPISODES, [], tmp_path) == yledl.RD_SUCCESS
-        download.assert_not_called()
-
-    def test_downloads_only_missing_episodes(self, download: Mock, tmp_path: Path) -> None:
-        cli._download_episodes(URL, EPISODES, EPISODES[1:], tmp_path)
-        assert download.call_args_list == [call(ep.webpage, tmp_path) for ep in EPISODES[1:]]
-
-    def test_failure_does_not_stop_the_others(self, download: Mock, tmp_path: Path) -> None:
-        download.side_effect = [DownloadFailed("failed"), yledl.RD_SUCCESS]
-        with pytest.raises(DownloadFailed):
-            cli._download_episodes(URL, EPISODES, EPISODES[1:], tmp_path)
-        assert download.call_count == 2

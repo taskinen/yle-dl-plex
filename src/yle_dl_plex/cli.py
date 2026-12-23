@@ -13,12 +13,15 @@ from __future__ import annotations
 import argparse
 import contextlib
 import dataclasses
+import json
 import logging
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import httpx
@@ -45,6 +48,10 @@ VIDEO_EXTENSIONS = (".mkv", ".mp4", ".m4a", ".webm")
 # yle-dl's TitleFormatter._season() shape ("Season NN").
 SPECIALS_SEASON = 0
 SPECIALS_DIRNAME = f"Season {SPECIALS_SEASON:02d}"
+# Unfinished downloads are kept here, not under their final name.
+WORK_DIRNAME = ".yle-dl-plex-unfinished"
+DOWNLOAD_ATTEMPTS = 3
+RETRY_DELAY = 5  # seconds
 
 # Matches the SxxExx token anywhere in the file basename.
 _SXXEXX = re.compile(r"S(\d+)E(\d+)")
@@ -244,49 +251,97 @@ def _corrected_episode_path(ep: Episode, series_dir: Path, destdir: Path, season
     return series_dir / SPECIALS_DIRNAME / abs_path.name
 
 
+def _seconds(duration: str) -> float:
+    """Convert "00:05:14.073000000" or "314.073" to seconds."""
+    seconds = 0.0
+    for part in duration.split(":"):
+        seconds = seconds * 60 + float(part)
+    return seconds
+
+
 def _video_duration(video: Path) -> float:
     """Return the duration in the file header, or 0 if there is none.
 
     ffmpeg writes the duration when it finishes a file, so an interrupted
     download has none, or one that is too short.
+
+    The duration of the whole file is that of its longest track. Subtitles
+    can make it look complete although the video is cut short, so use the
+    video track, or the audio track if there is no video.
     """
-    args = ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0"]
+    args = ["ffprobe", "-v", "error", "-of", "json", "-show_entries"]
+    args.append("stream=codec_type,duration:stream_tags=DURATION:format=duration")
     try:
         result = subprocess.run(
             [*args, f"file:{video}"], capture_output=True, text=True, timeout=20, check=True
         )
-        return float(result.stdout)
-    except OSError, subprocess.SubprocessError, ValueError:
+        info = json.loads(result.stdout)
+        streams = {s["codec_type"]: s for s in reversed(info["streams"])}
+        track = streams.get("video") or streams["audio"]
+        # Matroska keeps the duration of a track in a tag.
+        duration = track.get("tags", {}).get("DURATION") or track.get("duration")
+        return _seconds(duration or info["format"]["duration"])
+    except OSError, subprocess.SubprocessError, ValueError, KeyError:
         return 0
+
+
+def _is_complete(video: Path, ep: Episode) -> bool:
+    # yle-dl uses the same 98 % limit.
+    return _video_duration(video) >= 0.98 * ep.duration_seconds
 
 
 def _is_downloaded(ep: Episode, series_dir: Path, destdir: Path, seasoned: bool) -> bool:
     path = _corrected_episode_path(ep, series_dir, destdir, seasoned)
     video = _find_video_file(path.with_suffix(""))
-    if video is None or ep.duration_seconds <= 0:
-        return False
-    # yle-dl uses the same 98 % limit.
-    return _video_duration(video) >= 0.98 * ep.duration_seconds
+    return video is not None and ep.duration_seconds > 0 and _is_complete(video, ep)
 
 
-def _download_episodes(
-    url: str, episodes: list[Episode], pending: list[Episode], destdir: Path
-) -> int:
-    """Download the `pending` episodes. Returns the yle-dl exit code."""
-    if len(pending) == len(episodes) or not all(ep.webpage for ep in pending):
-        return yledl.download_clips(url, destdir)
-    code: int = yledl.RD_SUCCESS
-    failure: yledl.DownloadFailed | None = None
-    for ep in pending:
+def _try_download(ep: Episode, target: Path, workdir: Path) -> None:
+    """Download `ep` into `workdir` and move the finished file to `target`."""
+    if not ep.webpage:
+        raise yledl.DownloadFailed("the episode has no web page")
+    yledl.download_clips(ep.webpage, workdir)
+    files = [path for path in workdir.rglob("*") if path.is_file()]
+    if not files:
+        raise yledl.DownloadFailed("yle-dl saved no file")
+    video = max(files, key=lambda path: path.stat().st_size)
+    if ep.duration_seconds > 0 and not _is_complete(video, ep):
+        raise yledl.DownloadFailed(
+            f"the file is {_video_duration(video):.0f} s long instead of {ep.duration_seconds} s"
+        )
+    target = _add_extension(target.with_suffix(""), video.suffix)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    video.replace(target)
+    log.info("Finished: %s", target)
+
+
+def _download_episode(ep: Episode, target: Path, destdir: Path) -> bool:
+    """Download `ep`, trying again if it fails. Returns False if every attempt failed."""
+    # The work directory is below `destdir` so that moving the finished file
+    # is only a rename.
+    root = destdir / WORK_DIRNAME
+    workdir = root / (ep.program_id or "episode")
+    for attempt in range(1, DOWNLOAD_ATTEMPTS + 1):
+        if attempt > 1:
+            time.sleep(RETRY_DELAY)
+        # A run that was killed may have left files here.
+        shutil.rmtree(workdir, ignore_errors=True)
         try:
-            code = max(code, yledl.download_clips(ep.webpage, destdir))
-        except yledl.DownloadFailed as exc:
-            # Like yle-dl, try the other episodes before giving up.
-            log.error("%s", exc)
-            failure = exc
-    if failure:
-        raise failure
-    return code
+            _try_download(ep, target, workdir)
+            return True
+        except (yledl.DownloadFailed, yledl.ProbeTimeout, OSError) as exc:
+            log.warning(
+                "Downloading %r failed (attempt %d of %d): %s",
+                target.stem,
+                attempt,
+                DOWNLOAD_ATTEMPTS,
+                exc,
+            )
+        finally:
+            shutil.rmtree(workdir, ignore_errors=True)
+            with contextlib.suppress(OSError):
+                root.rmdir()
+    return False
 
 
 def _relocate_orphan_episode(ep: Episode, series_dir: Path, destdir: Path, seasoned: bool) -> None:
@@ -442,6 +497,18 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def _finish(failed: list[Episode]) -> int:
+    """Log the result and return the exit code."""
+    if not failed:
+        log.info("Done.")
+        return 0
+    log.error("%d episodes could not be downloaded:", len(failed))
+    for ep in failed:
+        log.error("  %s", _resolve_path(ep.filename, Path()).stem)
+    log.error("Run the same command again to retry them.")
+    return 1
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
     _setup_logging(args.verbose)
@@ -487,9 +554,14 @@ def main(argv: list[str] | None = None) -> int:
         seasoned = _show_uses_seasons(episodes, series_dir, destdir, soup)
 
         # Stage 3: video download
+        failed: list[Episode] = []
         if args.metadata_only:
             log.info("Skipping download (--metadata-only).")
         else:
+            # Move any orphan special into Season 00/ first, so that it
+            # counts as downloaded.
+            for episode in episodes:
+                _relocate_orphan_episode(episode, series_dir, destdir, seasoned)
             pending = [
                 ep for ep in episodes if not _is_downloaded(ep, series_dir, destdir, seasoned)
             ]
@@ -498,25 +570,24 @@ def main(argv: list[str] | None = None) -> int:
                 len(pending),
                 len(episodes) - len(pending),
             )
-            try:
-                code = _download_episodes(args.url, episodes, pending, destdir)
-            except (yledl.DownloadFailed, yledl.ProbeTimeout) as exc:
-                log.error("%s", exc)
-                return 1
-            if code == yledl.RD_INCOMPLETE:
-                log.warning("yle-dl reported an incomplete download; continuing anyway.")
-            # Move any orphan special into Season 00/ before
-            # --skip-metadata short-circuits or Stage 4 runs.
-            for episode in episodes:
-                _relocate_orphan_episode(episode, series_dir, destdir, seasoned)
+            for episode in pending:
+                target = _corrected_episode_path(episode, series_dir, destdir, seasoned)
+                try:
+                    if not _download_episode(episode, target, destdir):
+                        failed.append(episode)
+                except KeyboardInterrupt:
+                    log.error("Interrupted.")
+                    return 130
 
         if args.skip_metadata:
-            log.info("Skipping metadata generation (--skip-metadata). Done.")
-            return 0
+            log.info("Skipping metadata generation (--skip-metadata).")
+            return _finish(failed)
 
         # Stage 4: per-episode NFO + thumbnail
         log.info("Writing per-episode NFO and thumbnails ...")
         for episode in episodes:
+            if episode in failed:
+                continue
             _process_episode(episode, destdir, series_dir, series.title, http, seasoned)
 
         # Stage 5: series-level NFO + artwork
@@ -524,8 +595,7 @@ def main(argv: list[str] | None = None) -> int:
         _write_series_artwork(series_dir, series, http)
         write_tvshow_nfo(series_dir / "tvshow.nfo", series)
 
-    log.info("Done.")
-    return 0
+    return _finish(failed)
 
 
 if __name__ == "__main__":
