@@ -284,7 +284,11 @@ live network/ffmpeg path. Their building blocks (path/season helpers,
 HTTP fetch, NFO writers, parsing) are covered individually.
 `tests/test_yledl_api.py` checks that our calls match the signatures of
 the installed yle-dl, because mypy ignores its missing type information.
-It does not catch incompatibilities between yle-dl and ffmpeg.
+`tests/test_ffmpeg_download.py` downloads a small local HLS stream with the
+real yle-dl and ffmpeg, and is skipped if ffmpeg is not installed.
+`.github/workflows/ffmpeg.yml` runs it with the latest Homebrew ffmpeg on
+every PR and once a week, to notice when a new ffmpeg release breaks
+yle-dl. Neither contacts Areena.
 
 ## Maintenance
 

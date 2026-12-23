@@ -1,0 +1,44 @@
+name: ffmpeg
+
+# Homebrew follows ffmpeg releases closely, unlike the Ubuntu runner's packages.
+# The weekly run notices when a new ffmpeg release breaks yle-dl.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  download:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install the latest ffmpeg
+        run: |
+          brew update --quiet
+          brew install --quiet ffmpeg
+          ffmpeg -version | head -1
+          ffprobe -version | head -1
+
+      - name: Download a local test stream
+        run: uv run --all-groups pytest -m ffmpeg

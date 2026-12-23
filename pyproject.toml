@@ -36,6 +36,7 @@ packages = ["src/yle_dl_plex"]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers --strict-config"
 pythonpath = ["src"]
+markers = ["ffmpeg: runs the installed ffmpeg"]
 
 [tool.coverage.run]
 source = ["yle_dl_plex"]
